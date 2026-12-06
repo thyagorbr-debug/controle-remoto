@@ -4,19 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101114">
-  <meta name="description" content="Controle remoto com seis filmes completos dublados no YouTube.">
+  <meta name="description" content="Controle remoto no celular para assistir a seis filmes no computador.">
   <title>Controle Remoto</title>
   <style>
     :root {
       color-scheme: dark;
       --body: #101114;
-      --remote: #24262b;
-      --remote-edge: #393c43;
       --button: #17191d;
       --button-edge: #454951;
       --red: #e53935;
       --white: #f4f4f5;
       --muted: #9297a1;
+      --green: #43a047;
     }
     * { box-sizing: border-box; }
     body {
@@ -32,7 +31,7 @@
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
     .page { width: min(100%, 390px); text-align: center; }
-    .heading { margin-bottom: 20px; }
+    .heading { margin-bottom: 16px; }
     .heading h1 {
       margin: 0;
       font-size: 1.45rem;
@@ -40,31 +39,20 @@
       letter-spacing: .16em;
       text-transform: uppercase;
     }
-    .heading p { margin: 7px 0 0; color: var(--muted); font-size: .86rem; }
+    .heading p { margin: 7px 0 0; color: var(--muted); font-size: .86rem; line-height: 1.45; }
+    .heading a { color: #cfd3da; }
     .remote {
       position: relative;
       width: min(100%, 330px);
       margin: 0 auto;
-      padding: 28px 22px 30px;
+      padding: 24px 22px 26px;
       border: 1px solid #4a4d54;
       border-radius: 42px;
       background: linear-gradient(145deg, #30333a, #1d1f24 58%, #292b31);
-      box-shadow:
-        0 28px 55px #0009,
-        inset 2px 2px 5px #ffffff13,
-        inset -3px -4px 8px #0008;
-    }
-    .remote::before {
-      content: "";
-      position: absolute;
-      inset: 8px;
-      border: 1px solid #ffffff0b;
-      border-radius: 35px;
-      pointer-events: none;
+      box-shadow: 0 28px 55px #0009, inset 2px 2px 5px #ffffff13, inset -3px -4px 8px #0008;
     }
     .brand {
-      position: relative;
-      margin: 0 auto 25px;
+      margin: 0 auto 18px;
       color: #c4c7ce;
       font-size: .72rem;
       font-weight: 800;
@@ -76,8 +64,51 @@
       background: #651c20;
       box-shadow: 0 0 9px #e5393566, inset 0 0 3px #ff9a9a;
     }
+    .pairing { margin-bottom: 16px; }
+    .pairing label {
+      display: block;
+      margin-bottom: 7px;
+      color: #aeb3bd;
+      font-size: .68rem;
+      font-weight: 800;
+      letter-spacing: .18em;
+    }
+    .pairing-row { display: flex; gap: 8px; }
+    .pairing input {
+      flex: 1;
+      min-width: 0;
+      padding: 11px 10px;
+      border: 1px solid var(--button-edge);
+      border-radius: 12px;
+      background: #111317;
+      color: var(--white);
+      font: inherit;
+      font-weight: 800;
+      letter-spacing: .22em;
+      text-align: center;
+      text-transform: uppercase;
+    }
+    .pairing button, .control-button {
+      border: 1px solid var(--button-edge);
+      border-radius: 12px;
+      background: linear-gradient(150deg, #25282e, #111317);
+      color: var(--white);
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .pairing button { padding: 11px 14px; }
+    .status {
+      min-height: 1.25em;
+      margin: 10px 0 0;
+      color: var(--muted);
+      font-size: .78rem;
+      line-height: 1.4;
+    }
+    .status.ok { color: #81c784; }
+    .status.erro { color: #ef9a9a; }
     .buttons {
-      position: relative;
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 14px;
@@ -94,22 +125,15 @@
       border-radius: 17px;
       background: linear-gradient(150deg, #25282e, #111317);
       color: var(--white);
-      text-decoration: none;
-      box-shadow:
-        0 5px 8px #0008,
-        inset 0 1px 1px #ffffff16,
-        inset 0 -2px 3px #0008;
+      font: inherit;
+      cursor: pointer;
+      box-shadow: 0 5px 8px #0008, inset 0 1px 1px #ffffff16, inset 0 -2px 3px #0008;
       transition: transform .12s ease, border-color .12s ease, background .12s ease;
       -webkit-tap-highlight-color: transparent;
     }
-    .remote-button:hover {
-      border-color: #777d88;
-      background: linear-gradient(150deg, #30343b, #171a20);
-    }
-    .remote-button:active {
-      transform: translateY(3px);
-      box-shadow: 0 2px 3px #0008, inset 0 2px 4px #0009;
-    }
+    .remote-button:hover { border-color: #777d88; background: linear-gradient(150deg, #30343b, #171a20); }
+    .remote-button:active { transform: translateY(3px); box-shadow: 0 2px 3px #0008, inset 0 2px 4px #0009; }
+    .remote-button.ativo { border-color: var(--green); }
     .play {
       width: 37px; height: 27px;
       display: grid; place-items: center;
@@ -118,27 +142,19 @@
       box-shadow: 0 2px 8px #e5393540;
     }
     .play svg { width: 17px; height: 17px; fill: white; margin-left: 2px; }
-    .number {
-      font-size: .68rem;
-      font-weight: 800;
-      letter-spacing: .18em;
-      color: #aeb3bd;
+    .number { font-size: .68rem; font-weight: 800; letter-spacing: .18em; color: #aeb3bd; }
+    .button-label { font-size: .78rem; font-weight: 700; letter-spacing: .07em; line-height: 1.25; text-align: center; }
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 14px;
     }
-    .button-label {
-      font-size: .78rem;
-      line-height: 1.25;
-      text-align: center;
-      font-weight: 700;
-      letter-spacing: .07em;
-    }
-    .footer {
-      margin: 19px 0 0;
-      color: #777d88;
-      font-size: .72rem;
-      letter-spacing: .08em;
-    }
+    .control-button { padding: 12px 4px; font-size: .8rem; }
+    .control-button:active { transform: translateY(2px); }
+    .footer { margin: 19px 0 0; color: #777d88; font-size: .72rem; letter-spacing: .08em; }
     @media (max-width: 360px) {
-      .remote { padding: 24px 17px 25px; border-radius: 35px; }
+      .remote { padding: 20px 17px 22px; border-radius: 35px; }
       .buttons { gap: 11px; }
       .remote-button { min-height: 94px; }
     }
@@ -151,49 +167,147 @@
   <main class="page">
     <header class="heading">
       <h1>Controle remoto</h1>
-      <p>Selecione um dos seis filmes</p>
+      <p>No computador, abra <a href="tela.html">a página da tela</a> e digite abaixo o código que aparece lá. Depois é só tocar num filme aqui no celular.</p>
     </header>
 
-    <section class="remote" aria-label="Controle remoto com seis atalhos do YouTube">
+    <section class="remote" aria-label="Controle remoto com seis filmes">
       <div class="brand">
         <div class="sensor" aria-hidden="true"></div>
         MEDIA CONTROL
       </div>
 
-      <nav class="buttons" aria-label="Atalhos de vídeo">
-        <a class="remote-button" href="https://www.youtube.com/watch?v=clPqx_15o8E" target="_blank" rel="noopener noreferrer" aria-label="Abrir O Falsificador no YouTube">
+      <div class="pairing">
+        <label for="codigo">CÓDIGO DA TELA</label>
+        <div class="pairing-row">
+          <input id="codigo" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABCD2345">
+          <button id="conectar" type="button">Conectar</button>
+        </div>
+        <p class="status" id="status" role="status">Digite o código da tela do computador.</p>
+      </div>
+
+      <div class="buttons" aria-label="Filmes">
+        <button class="remote-button" type="button" data-video="clPqx_15o8E" data-titulo="O Falsificador">
           <span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
           <span class="number">BOTÃO 01</span>
           <span class="button-label">O FALSIFICADOR</span>
-        </a>
-        <a class="remote-button" href="https://www.youtube.com/watch?v=IDbTC-ZRCwo" target="_blank" rel="noopener noreferrer" aria-label="Abrir Vingança Ao Anoitecer no YouTube">
+        </button>
+        <button class="remote-button" type="button" data-video="IDbTC-ZRCwo" data-titulo="Vingança ao Anoitecer">
           <span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
           <span class="number">BOTÃO 02</span>
           <span class="button-label">VINGANÇA AO ANOITECER</span>
-        </a>
-        <a class="remote-button" href="https://www.youtube.com/watch?v=ALlfk1_kcw4" target="_blank" rel="noopener noreferrer" aria-label="Abrir Rota De Fuga 3 no YouTube">
+        </button>
+        <button class="remote-button" type="button" data-video="ALlfk1_kcw4" data-titulo="Rota de Fuga 3">
           <span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
           <span class="number">BOTÃO 03</span>
           <span class="button-label">ROTA DE FUGA 3</span>
-        </a>
-        <a class="remote-button" href="https://www.youtube.com/watch?v=fzhj0Wi9n58" target="_blank" rel="noopener noreferrer" aria-label="Abrir Táxi 2 no YouTube">
+        </button>
+        <button class="remote-button" type="button" data-video="fzhj0Wi9n58" data-titulo="Táxi 2">
           <span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
           <span class="number">BOTÃO 04</span>
           <span class="button-label">TÁXI 2</span>
-        </a>
-        <a class="remote-button" href="https://www.youtube.com/watch?v=YwGBBzpz4N4" target="_blank" rel="noopener noreferrer" aria-label="Abrir Alvo Duplo no YouTube">
+        </button>
+        <button class="remote-button" type="button" data-video="YwGBBzpz4N4" data-titulo="Alvo Duplo">
           <span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
           <span class="number">BOTÃO 05</span>
           <span class="button-label">ALVO DUPLO</span>
-        </a>
-        <a class="remote-button" href="https://www.youtube.com/watch?v=jgiBPjG6q4I" target="_blank" rel="noopener noreferrer" aria-label="Abrir Os Mercenários 2 no YouTube">
+        </button>
+        <button class="remote-button" type="button" data-video="jgiBPjG6q4I" data-titulo="Os Mercenários 2">
           <span class="play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span>
           <span class="number">BOTÃO 06</span>
           <span class="button-label">OS MERCENÁRIOS 2</span>
-        </a>
-      </nav>
+        </button>
+      </div>
+
+      <div class="controls" aria-label="Controles de reprodução">
+        <button class="control-button" type="button" data-acao="voltar">−10s</button>
+        <button class="control-button" type="button" data-acao="play">▶ Play</button>
+        <button class="control-button" type="button" data-acao="avancar">+10s</button>
+        <button class="control-button" type="button" data-acao="volume-menos">Vol −</button>
+        <button class="control-button" type="button" data-acao="pause">❚❚ Pausa</button>
+        <button class="control-button" type="button" data-acao="volume-mais">Vol +</button>
+      </div>
     </section>
     <p class="footer">6 FILMES • YOUTUBE</p>
   </main>
+
+  <script>
+    const RELAY = 'https://ntfy.sh';
+    const input = document.getElementById('codigo');
+    const statusEl = document.getElementById('status');
+    let codigo = '';
+    let respostas = null;
+
+    function mostrarStatus(texto, tipo) {
+      statusEl.textContent = texto;
+      statusEl.className = 'status' + (tipo ? ' ' + tipo : '');
+    }
+
+    function topico() {
+      return 'controle-remoto-' + codigo.toLowerCase();
+    }
+
+    function conectar(novoCodigo) {
+      codigo = (novoCodigo || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      input.value = codigo;
+      if (respostas) { respostas.close(); respostas = null; }
+      if (!codigo) {
+        mostrarStatus('Digite o código da tela do computador.', 'erro');
+        input.focus();
+        return false;
+      }
+      localStorage.setItem('cr-codigo', codigo);
+      respostas = new EventSource(RELAY + '/' + topico() + '-resp/sse');
+      respostas.onmessage = (event) => {
+        try {
+          const envelope = JSON.parse(event.data);
+          if (envelope.event !== 'message') return;
+          const resp = JSON.parse(envelope.message);
+          if (resp && resp.texto) mostrarStatus('Computador confirmou: ' + resp.texto, 'ok');
+        } catch (e) { /* ignora mensagens que não são confirmações */ }
+      };
+      mostrarStatus('Conectado ao código ' + codigo + '. Toque num filme.', 'ok');
+      return true;
+    }
+
+    async function enviar(comando, descricao) {
+      if (!codigo && !conectar(input.value)) return;
+      mostrarStatus('Enviando: ' + descricao + '…');
+      try {
+        const r = await fetch(RELAY + '/' + topico(), {
+          method: 'POST',
+          body: JSON.stringify(Object.assign({ ts: Date.now() }, comando))
+        });
+        if (!r.ok) throw new Error('relay ' + r.status);
+        mostrarStatus('Enviado: ' + descricao + '. Aguardando o computador…');
+      } catch (e) {
+        mostrarStatus('Não consegui enviar. Confira a internet do celular e tente de novo.', 'erro');
+      }
+    }
+
+    document.getElementById('conectar').addEventListener('click', () => conectar(input.value));
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') conectar(input.value); });
+
+    document.querySelectorAll('.remote-button').forEach((botao) => {
+      botao.addEventListener('click', () => {
+        document.querySelectorAll('.remote-button').forEach((b) => b.classList.remove('ativo'));
+        botao.classList.add('ativo');
+        enviar({ acao: 'filme', video: botao.dataset.video, titulo: botao.dataset.titulo }, botao.dataset.titulo);
+      });
+    });
+
+    const descricoes = {
+      'play': 'Play', 'pause': 'Pausa', 'voltar': 'Voltar 10s',
+      'avancar': 'Avançar 10s', 'volume-mais': 'Volume +', 'volume-menos': 'Volume −'
+    };
+    document.querySelectorAll('.control-button').forEach((botao) => {
+      botao.addEventListener('click', () => {
+        enviar({ acao: botao.dataset.acao }, descricoes[botao.dataset.acao] || botao.dataset.acao);
+      });
+    });
+
+    const daUrl = new URLSearchParams(location.search).get('codigo');
+    const salvo = daUrl || localStorage.getItem('cr-codigo');
+    if (salvo) conectar(salvo);
+  </script>
 </body>
 </html>
