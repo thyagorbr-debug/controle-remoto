@@ -65,43 +65,26 @@
 </head>
 <body>
   <h1>Tela do computador</h1>
-  <p class="instrucao">Abra o controle no celular, digite o código abaixo e toque num filme.<br>Clique em <strong>Ativar tela</strong> uma vez para o navegador liberar o som.</p>
-  <div class="codigo" id="codigo">········</div>
+  <p class="instrucao">Deixe esta página aberta e toque num filme no celular.<br>Ele toca aqui automaticamente.</p>
   <p class="status" id="status" role="status">Preparando…</p>
   <div class="acoes">
-    <button id="ativar" type="button">Ativar tela</button>
     <button id="tela-cheia" type="button">Tela cheia</button>
   </div>
   <div class="palco" id="palco">
     <div class="espera" id="espera">Nenhum filme ainda.<br>Escolha um filme no celular.</div>
     <div id="player"></div>
   </div>
-  <p class="rodape">O código é a chave do controle: não compartilhe com quem você não quer controlando esta tela.<br><button id="novo-codigo" type="button">Gerar um novo código</button></p>
 
   <script>
     const RELAY = 'https://ntfy.sh';
-    const ALFABETO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    const TOPICO = 'controle-remoto-nyrwchx5xyfoyd93q9';
     const statusEl = document.getElementById('status');
-    const codigoEl = document.getElementById('codigo');
     const esperaEl = document.getElementById('espera');
     let player = null;
     let playerPronto = false;
     let comandoPendente = null;
-    let fonte = null;
-
-    function gerarCodigo() {
-      const bytes = new Uint8Array(8);
-      crypto.getRandomValues(bytes);
-      return Array.from(bytes, (b) => ALFABETO[b % ALFABETO.length]).join('');
-    }
-
-    const daUrl = new URLSearchParams(location.search).get('codigo');
-    let codigo = (daUrl || localStorage.getItem('cr-tela-codigo') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (!codigo) codigo = gerarCodigo();
-    localStorage.setItem('cr-tela-codigo', codigo);
-    codigoEl.textContent = codigo;
-
-    function topico() { return 'controle-remoto-' + codigo.toLowerCase(); }
+    let somLiberado = false;
+    let tentativa = 0;
 
     function mostrarStatus(texto, ok) {
       statusEl.textContent = texto;
@@ -109,27 +92,62 @@
     }
 
     function confirmar(texto) {
-      fetch(RELAY + '/' + topico() + '-resp', {
+      fetch(RELAY + '/' + TOPICO + '-resp', {
         method: 'POST',
         body: JSON.stringify({ texto: texto, ts: Date.now() })
       }).catch(() => {});
+    }
+
+    // Autoplay: tenta tocar com som; se o navegador bloquear, toca sem som
+    // e libera o som no primeiro clique/tecla nesta página.
+    function garantirTocando(titulo) {
+      const minha = ++tentativa;
+      [2500, 6000].forEach((espera) => {
+        setTimeout(() => {
+          if (minha !== tentativa || !playerPronto) return;
+          const estado = player.getPlayerState();
+          if (estado === YT.PlayerState.PLAYING || estado === YT.PlayerState.BUFFERING) return;
+          player.mute();
+          player.playVideo();
+          mostrarStatus('Tocando ' + titulo + ' sem som — clique em qualquer lugar desta página para liberar o som.');
+          confirmar(titulo + ' (sem som; clique na tela do computador para liberar)');
+        }, espera);
+      });
     }
 
     function executar(comando) {
       if (!playerPronto) { comandoPendente = comando; return; }
       try {
         switch (comando.acao) {
-          case 'filme':
+          case 'filme': {
+            const titulo = comando.titulo || 'filme';
             esperaEl.style.display = 'none';
+            player.unMute();
+            player.setVolume(100);
             player.loadVideoById(comando.video);
-            mostrarStatus('Tocando: ' + (comando.titulo || 'filme'), true);
-            confirmar(comando.titulo || 'filme');
+            player.playVideo();
+            mostrarStatus('Tocando: ' + titulo, true);
+            confirmar(titulo);
+            garantirTocando(titulo);
             break;
-          case 'play': player.playVideo(); mostrarStatus('Play', true); confirmar('Play'); break;
-          case 'pause': player.pauseVideo(); mostrarStatus('Pausado', true); confirmar('Pausa'); break;
+          }
+          case 'play':
+            player.unMute();
+            player.playVideo();
+            mostrarStatus('Play', true);
+            confirmar('Play');
+            garantirTocando('o filme');
+            break;
+          case 'pause':
+            tentativa++;
+            player.pauseVideo();
+            mostrarStatus('Pausado', true);
+            confirmar('Pausa');
+            break;
           case 'voltar': player.seekTo(Math.max(0, player.getCurrentTime() - 10), true); confirmar('Voltou 10s'); break;
           case 'avancar': player.seekTo(player.getCurrentTime() + 10, true); confirmar('Avançou 10s'); break;
           case 'volume-mais':
+            somLiberado = true;
             player.unMute();
             player.setVolume(Math.min(100, player.getVolume() + 10));
             confirmar('Volume ' + player.getVolume());
@@ -145,29 +163,42 @@
     }
 
     function ouvir() {
-      if (fonte) fonte.close();
-      fonte = new EventSource(RELAY + '/' + topico() + '/sse');
-      fonte.onopen = () => mostrarStatus('Aguardando o celular… código ' + codigo, true);
+      const fonte = new EventSource(RELAY + '/' + TOPICO + '/sse');
+      fonte.onopen = () => mostrarStatus('Aguardando o celular…', true);
       fonte.onmessage = (event) => {
         try {
           const envelope = JSON.parse(event.data);
           if (envelope.event !== 'message') return;
           const comando = JSON.parse(envelope.message);
           if (comando && comando.acao) executar(comando);
-        } catch (e) { /* ignora mensagens estranhas */ }
+        } catch (e) {}
       };
       fonte.onerror = () => mostrarStatus('Reconectando… confira a internet do computador.');
     }
+
+    function liberarSom() {
+      somLiberado = true;
+      if (!playerPronto) return;
+      player.unMute();
+      player.setVolume(100);
+      const estado = player.getPlayerState();
+      if (estado === YT.PlayerState.PAUSED || estado === YT.PlayerState.CUED) player.playVideo();
+    }
+    document.addEventListener('pointerdown', liberarSom);
+    document.addEventListener('keydown', liberarSom);
 
     window.onYouTubeIframeAPIReady = function () {
       player = new YT.Player('player', {
         width: '100%',
         height: '100%',
-        playerVars: { rel: 0, playsinline: 1 },
+        playerVars: { autoplay: 1, rel: 0, playsinline: 1 },
         events: {
           onReady: () => {
             playerPronto = true;
             if (comandoPendente) { const c = comandoPendente; comandoPendente = null; executar(c); }
+          },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING && somLiberado && player.isMuted()) player.unMute();
           },
           onError: (e) => {
             if (e.data === 101 || e.data === 150) {
@@ -184,27 +215,9 @@
     tag.src = 'https://www.youtube.com/iframe_api';
     document.head.appendChild(tag);
 
-    document.getElementById('ativar').addEventListener('click', () => {
-      if (playerPronto) {
-        player.unMute();
-        const estado = player.getPlayerState();
-        if (estado === YT.PlayerState.PAUSED || estado === YT.PlayerState.CUED) player.playVideo();
-      }
-      mostrarStatus('Tela ativada. Aguardando o celular… código ' + codigo, true);
-      confirmar('Tela ativada');
-    });
-
     document.getElementById('tela-cheia').addEventListener('click', () => {
       const palco = document.getElementById('palco');
       if (palco.requestFullscreen) palco.requestFullscreen().catch(() => {});
-    });
-
-    document.getElementById('novo-codigo').addEventListener('click', () => {
-      codigo = gerarCodigo();
-      localStorage.setItem('cr-tela-codigo', codigo);
-      codigoEl.textContent = codigo;
-      ouvir();
-      mostrarStatus('Novo código gerado. Digite-o no celular: ' + codigo, true);
     });
 
     ouvir();

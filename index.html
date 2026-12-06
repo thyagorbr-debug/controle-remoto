@@ -167,7 +167,7 @@
   <main class="page">
     <header class="heading">
       <h1>Controle remoto</h1>
-      <p>No computador, abra <a href="tela.html">a página da tela</a> e digite abaixo o código que aparece lá. Depois é só tocar num filme aqui no celular.</p>
+      <p>No computador, deixe <a href="tela.html">a página da tela</a> aberta. Aqui é só tocar num filme: ele toca lá automaticamente.</p>
     </header>
 
     <section class="remote" aria-label="Controle remoto com seis filmes">
@@ -176,14 +176,7 @@
         MEDIA CONTROL
       </div>
 
-      <div class="pairing">
-        <label for="codigo">CÓDIGO DA TELA</label>
-        <div class="pairing-row">
-          <input id="codigo" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABCD2345">
-          <button id="conectar" type="button">Conectar</button>
-        </div>
-        <p class="status" id="status" role="status">Digite o código da tela do computador.</p>
-      </div>
+      <p class="status" id="status" role="status">Toque num filme para tocar no computador.</p>
 
       <div class="buttons" aria-label="Filmes">
         <button class="remote-button" type="button" data-video="clPqx_15o8E" data-titulo="O Falsificador">
@@ -232,48 +225,28 @@
 
   <script>
     const RELAY = 'https://ntfy.sh';
-    const input = document.getElementById('codigo');
+    const TOPICO = 'controle-remoto-nyrwchx5xyfoyd93q9';
     const statusEl = document.getElementById('status');
-    let codigo = '';
-    let respostas = null;
 
     function mostrarStatus(texto, tipo) {
       statusEl.textContent = texto;
       statusEl.className = 'status' + (tipo ? ' ' + tipo : '');
     }
 
-    function topico() {
-      return 'controle-remoto-' + codigo.toLowerCase();
-    }
-
-    function conectar(novoCodigo) {
-      codigo = (novoCodigo || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-      input.value = codigo;
-      if (respostas) { respostas.close(); respostas = null; }
-      if (!codigo) {
-        mostrarStatus('Digite o código da tela do computador.', 'erro');
-        input.focus();
-        return false;
-      }
-      localStorage.setItem('cr-codigo', codigo);
-      respostas = new EventSource(RELAY + '/' + topico() + '-resp/sse');
-      respostas.onmessage = (event) => {
-        try {
-          const envelope = JSON.parse(event.data);
-          if (envelope.event !== 'message') return;
-          const resp = JSON.parse(envelope.message);
-          if (resp && resp.texto) mostrarStatus('Computador confirmou: ' + resp.texto, 'ok');
-        } catch (e) { /* ignora mensagens que não são confirmações */ }
-      };
-      mostrarStatus('Conectado ao código ' + codigo + '. Toque num filme.', 'ok');
-      return true;
-    }
+    const respostas = new EventSource(RELAY + '/' + TOPICO + '-resp/sse');
+    respostas.onmessage = (event) => {
+      try {
+        const envelope = JSON.parse(event.data);
+        if (envelope.event !== 'message') return;
+        const resp = JSON.parse(envelope.message);
+        if (resp && resp.texto) mostrarStatus('Computador confirmou: ' + resp.texto, 'ok');
+      } catch (e) {}
+    };
 
     async function enviar(comando, descricao) {
-      if (!codigo && !conectar(input.value)) return;
       mostrarStatus('Enviando: ' + descricao + '…');
       try {
-        const r = await fetch(RELAY + '/' + topico(), {
+        const r = await fetch(RELAY + '/' + TOPICO, {
           method: 'POST',
           body: JSON.stringify(Object.assign({ ts: Date.now() }, comando))
         });
@@ -283,9 +256,6 @@
         mostrarStatus('Não consegui enviar. Confira a internet do celular e tente de novo.', 'erro');
       }
     }
-
-    document.getElementById('conectar').addEventListener('click', () => conectar(input.value));
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') conectar(input.value); });
 
     document.querySelectorAll('.remote-button').forEach((botao) => {
       botao.addEventListener('click', () => {
@@ -304,10 +274,6 @@
         enviar({ acao: botao.dataset.acao }, descricoes[botao.dataset.acao] || botao.dataset.acao);
       });
     });
-
-    const daUrl = new URLSearchParams(location.search).get('codigo');
-    const salvo = daUrl || localStorage.getItem('cr-codigo');
-    if (salvo) conectar(salvo);
   </script>
 </body>
 </html>
