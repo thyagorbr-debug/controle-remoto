@@ -54,7 +54,13 @@
       display: grid;
       place-items: center;
     }
+    .palco { position: relative; }
     .palco iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .bloqueio {
+      position: absolute; inset: 0; display: none; place-items: center;
+      background: rgba(0,0,0,.55); color: var(--white); cursor: pointer;
+      font-size: 1.15rem; font-weight: 750; text-align: center; padding: 24px;
+    }
     .espera { color: var(--muted); text-align: center; padding: 24px; line-height: 1.6; }
     .espera a { color: #cfd3da; }
     .rodape { margin-top: 16px; color: #666c77; font-size: .78rem; text-align: center; line-height: 1.5; }
@@ -73,6 +79,7 @@
   <div class="palco" id="palco">
     <div class="espera" id="espera">Nenhum filme ainda.<br>Escolha um filme no celular.</div>
     <div id="player"></div>
+    <div id="bloqueio" class="bloqueio"><span id="bloqueio-texto">Clique aqui para começar o filme com som</span></div>
   </div>
 
   <script>
@@ -80,11 +87,15 @@
     const TOPICO = 'controle-remoto-nyrwchx5xyfoyd93q9';
     const statusEl = document.getElementById('status');
     const esperaEl = document.getElementById('espera');
+    const bloqueioEl = document.getElementById('bloqueio');
+    const bloqueioTexto = document.getElementById('bloqueio-texto');
     let player = null;
     let playerPronto = false;
     let comandoPendente = null;
     let somLiberado = false;
     let tentativa = 0;
+    let videoAtual = null;
+    let tituloAtual = '';
 
     function mostrarStatus(texto, ok) {
       statusEl.textContent = texto;
@@ -98,21 +109,55 @@
       }).catch(() => {});
     }
 
-    // Autoplay: tenta tocar com som; se o navegador bloquear, toca sem som
-    // e libera o som no primeiro clique/tecla nesta página.
-    function garantirTocando(titulo) {
+    // Autoplay: comeca sem som (o navegador permite), tenta liberar o som
+    // sozinho e, se nao der, pede um clique nesta pagina.
+    function garantirTocando(titulo, video) {
       const minha = ++tentativa;
-      [2500, 6000].forEach((espera) => {
-        setTimeout(() => {
-          if (minha !== tentativa || !playerPronto) return;
-          const estado = player.getPlayerState();
-          if (estado === YT.PlayerState.PLAYING || estado === YT.PlayerState.BUFFERING) return;
-          player.mute();
-          player.playVideo();
-          mostrarStatus('Tocando ' + titulo + ' sem som — clique em qualquer lugar desta página para liberar o som.');
-          confirmar(titulo + ' (sem som; clique na tela do computador para liberar)');
-        }, espera);
-      });
+      setTimeout(() => {
+        if (minha !== tentativa || !playerPronto) return;
+        const estado = player.getPlayerState();
+        if (estado === YT.PlayerState.PLAYING) {
+          if (player.isMuted() && !somLiberado) {
+            player.unMute();
+            player.setVolume(100);
+            setTimeout(() => {
+              if (minha !== tentativa) return;
+              if (player.getPlayerState() === YT.PlayerState.PLAYING && !player.isMuted()) {
+                mostrarStatus('Tocando: ' + titulo, true);
+              } else {
+                player.mute();
+                player.playVideo();
+                bloqueioTexto.textContent = 'Clique aqui para liberar o som';
+                bloqueioEl.style.display = 'grid';
+                mostrarStatus('Tocando ' + titulo + ' sem som — clique na tela para liberar o som.');
+                confirmar(titulo + ' (sem som; clique na tela do computador para liberar)');
+              }
+            }, 1200);
+          }
+          return;
+        }
+        if (estado === YT.PlayerState.BUFFERING) return;
+        player.mute();
+        if (video) player.loadVideoById(video);
+        player.playVideo();
+      }, 3000);
+      setTimeout(() => {
+        if (minha !== tentativa || !playerPronto) return;
+        const estado = player.getPlayerState();
+        if (estado === YT.PlayerState.PLAYING) {
+          if (player.isMuted() && !somLiberado) {
+            bloqueioTexto.textContent = 'Clique aqui para liberar o som';
+            bloqueioEl.style.display = 'grid';
+            mostrarStatus('Tocando ' + titulo + ' sem som — clique na tela para liberar o som.');
+          }
+          return;
+        }
+        if (estado === YT.PlayerState.BUFFERING) return;
+        bloqueioTexto.textContent = 'Clique aqui para começar o filme com som';
+        bloqueioEl.style.display = 'grid';
+        mostrarStatus('O navegador bloqueou o autoplay — clique nesta tela para começar.');
+        confirmar('precisa de um clique na tela do computador para começar');
+      }, 9000);
     }
 
     function executar(comando) {
@@ -121,14 +166,16 @@
         switch (comando.acao) {
           case 'filme': {
             const titulo = comando.titulo || 'filme';
+            videoAtual = comando.video;
+            tituloAtual = titulo;
             esperaEl.style.display = 'none';
-            player.unMute();
-            player.setVolume(100);
+            bloqueioEl.style.display = 'none';
+            if (somLiberado) { player.unMute(); player.setVolume(100); } else { player.mute(); }
             player.loadVideoById(comando.video);
             player.playVideo();
             mostrarStatus('Tocando: ' + titulo, true);
             confirmar(titulo);
-            garantirTocando(titulo);
+            garantirTocando(titulo, comando.video);
             break;
           }
           case 'play':
@@ -136,10 +183,11 @@
             player.playVideo();
             mostrarStatus('Play', true);
             confirmar('Play');
-            garantirTocando('o filme');
+            garantirTocando(tituloAtual || 'o filme', videoAtual);
             break;
           case 'pause':
             tentativa++;
+            bloqueioEl.style.display = 'none';
             player.pauseVideo();
             mostrarStatus('Pausado', true);
             confirmar('Pausa');
@@ -178,11 +226,16 @@
 
     function liberarSom() {
       somLiberado = true;
+      bloqueioEl.style.display = 'none';
       if (!playerPronto) return;
       player.unMute();
       player.setVolume(100);
       const estado = player.getPlayerState();
-      if (estado === YT.PlayerState.PAUSED || estado === YT.PlayerState.CUED) player.playVideo();
+      if (estado !== YT.PlayerState.PLAYING && estado !== YT.PlayerState.BUFFERING && videoAtual) {
+        player.loadVideoById(videoAtual);
+      }
+      player.playVideo();
+      if (tituloAtual) mostrarStatus('Tocando: ' + tituloAtual, true);
     }
     document.addEventListener('pointerdown', liberarSom);
     document.addEventListener('keydown', liberarSom);
@@ -191,7 +244,7 @@
       player = new YT.Player('player', {
         width: '100%',
         height: '100%',
-        playerVars: { autoplay: 1, rel: 0, playsinline: 1 },
+        playerVars: { autoplay: 1, mute: 1, rel: 0, playsinline: 1 },
         events: {
           onReady: () => {
             playerPronto = true;
