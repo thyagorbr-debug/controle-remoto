@@ -84,7 +84,7 @@
 
   <script>
     const RELAY = 'https://ntfy.sh';
-    const TOPICO = 'controle-remoto-nyrwchx5xyfoyd93q9';
+    const TOPICO = 'controle-remoto-pdzniyiryhdlf12fbh';
     const statusEl = document.getElementById('status');
     const esperaEl = document.getElementById('espera');
     const bloqueioEl = document.getElementById('bloqueio');
@@ -111,6 +111,11 @@
       }).catch(() => {});
     }
 
+    function pedirClique(texto) {
+      bloqueioTexto.textContent = texto;
+      bloqueioEl.style.display = 'grid';
+    }
+
     // Autoplay: comeca sem som (o navegador permite), tenta liberar o som
     // sozinho e, se nao der, pede um clique nesta pagina.
     function garantirTocando(titulo, video) {
@@ -129,8 +134,7 @@
               } else {
                 player.mute();
                 player.playVideo();
-                bloqueioTexto.textContent = 'Clique aqui para liberar o som';
-                bloqueioEl.style.display = 'grid';
+                pedirClique('Clique aqui para liberar o som');
                 mostrarStatus('Tocando ' + titulo + ' sem som — clique na tela para liberar o som.');
                 confirmar(titulo + ' (sem som; clique na tela do computador para liberar)');
               }
@@ -148,21 +152,19 @@
         const estado = playerPronto ? player.getPlayerState() : -1;
         if (estado === YT.PlayerState.PLAYING) {
           if (player.isMuted() && !somLiberado) {
-            bloqueioTexto.textContent = 'Clique aqui para liberar o som';
-            bloqueioEl.style.display = 'grid';
+            pedirClique('Clique aqui para liberar o som');
             mostrarStatus('Tocando ' + titulo + ' sem som — clique na tela para liberar o som.');
           }
           return;
         }
-        bloqueioTexto.textContent = 'Clique aqui para começar o filme com som';
-        bloqueioEl.style.display = 'grid';
+        pedirClique('Clique aqui para começar o filme com som');
         mostrarStatus('O navegador bloqueou o autoplay — clique nesta tela para começar.');
         confirmar('precisa de um clique na tela do computador para começar');
       }, 9000);
     }
 
     function executar(comando) {
-      if (!playerPronto && comando.acao !== 'filme') { comandoPendente = comando; return; }
+      if (!playerPronto) { comandoPendente = comando; return; }
       try {
         switch (comando.acao) {
           case 'filme': {
@@ -171,7 +173,9 @@
             tituloAtual = titulo;
             esperaEl.style.display = 'none';
             bloqueioEl.style.display = 'none';
-            criarPlayer(comando.video);
+            if (somLiberado) { player.unMute(); player.setVolume(100); } else { player.mute(); }
+            player.loadVideoById(comando.video);
+            player.playVideo();
             mostrarStatus('Tocando: ' + titulo, true);
             confirmar(titulo);
             garantirTocando(titulo, comando.video);
@@ -245,51 +249,29 @@
     document.addEventListener('pointerdown', liberarSom);
     document.addEventListener('keydown', liberarSom);
 
-    let apiPronta = false;
-    window.onYouTubeIframeAPIReady = function () { apiPronta = true; };
-
-    function criarPlayer(video) {
-      playerPronto = false;
-      const palco = document.getElementById('palco');
-      let caixa = document.getElementById('player');
-      if (!caixa) {
-        caixa = document.createElement('div');
-        caixa.id = 'player';
-        palco.insertBefore(caixa, bloqueioEl);
-      }
-      const iframe = document.createElement('iframe');
-      iframe.id = 'ytplayer';
-      iframe.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
-      iframe.allowFullscreen = true;
-      iframe.src = 'https://www.youtube.com/embed/' + encodeURIComponent(video) +
-        '?autoplay=1&mute=' + (somLiberado ? '0' : '1') +
-        '&enablejsapi=1&rel=0&playsinline=1&origin=' + encodeURIComponent(location.origin);
-      caixa.replaceChildren(iframe);
-      const ligar = () => {
-        if (!window.YT || !YT.Player) { setTimeout(ligar, 300); return; }
-        player = new YT.Player('ytplayer', {
-          events: {
-            onReady: () => {
-              playerPronto = true;
-              if (somLiberado) { player.unMute(); player.setVolume(100); }
-              player.playVideo();
-              if (comandoPendente) { const c = comandoPendente; comandoPendente = null; executar(c); }
-            },
-            onStateChange: (e) => {
-              if (e.data === YT.PlayerState.PLAYING && somLiberado && player.isMuted()) player.unMute();
-            },
-            onError: (e) => {
-              if (e.data === 101 || e.data === 150) {
-                esperaEl.style.display = 'block';
-                esperaEl.innerHTML = 'Este filme não permite tocar fora do YouTube.<br>Abra-o direto no YouTube para assistir.';
-                mostrarStatus('Filme bloqueado para reprodução nesta tela.');
-              }
+    window.onYouTubeIframeAPIReady = function () {
+      player = new YT.Player('player', {
+        width: '100%',
+        height: '100%',
+        playerVars: { autoplay: 1, mute: 1, rel: 0, playsinline: 1 },
+        events: {
+          onReady: () => {
+            playerPronto = true;
+            if (comandoPendente) { const c = comandoPendente; comandoPendente = null; executar(c); }
+          },
+          onStateChange: (e) => {
+            if (e.data === YT.PlayerState.PLAYING && somLiberado && player.isMuted()) player.unMute();
+          },
+          onError: (e) => {
+            if (e.data === 101 || e.data === 150) {
+              esperaEl.style.display = 'block';
+              esperaEl.innerHTML = 'Este filme não permite tocar fora do YouTube.<br>Abra-o direto no YouTube para assistir.';
+              mostrarStatus('Filme bloqueado para reprodução nesta tela.');
             }
           }
-        });
-      };
-      ligar();
-    }
+        }
+      });
+    };
 
     const tag = document.createElement('script');
     tag.src = 'https://www.youtube.com/iframe_api';
