@@ -96,6 +96,8 @@
     let tentativa = 0;
     let videoAtual = null;
     let tituloAtual = '';
+    const carregouEm = Date.now();
+    const comandosVistos = new Set();
 
     function mostrarStatus(texto, ok) {
       statusEl.textContent = texto;
@@ -218,7 +220,13 @@
           const envelope = JSON.parse(event.data);
           if (envelope.event !== 'message') return;
           const comando = JSON.parse(envelope.message);
-          if (comando && comando.acao) executar(comando);
+          if (!comando || !comando.acao) return;
+          if (comando.ts && comando.ts < carregouEm - 3000) return;
+          if (comando.id) {
+            if (comandosVistos.has(comando.id)) return;
+            comandosVistos.add(comando.id);
+          }
+          executar(comando);
         } catch (e) {}
       };
       fonte.onerror = () => mostrarStatus('Reconectando… confira a internet do computador.');
@@ -231,7 +239,7 @@
       player.unMute();
       player.setVolume(100);
       const estado = player.getPlayerState();
-      if (estado !== YT.PlayerState.PLAYING && estado !== YT.PlayerState.BUFFERING && videoAtual) {
+      if ((estado === YT.PlayerState.UNSTARTED || estado === YT.PlayerState.CUED || estado === YT.PlayerState.ENDED) && videoAtual) {
         player.loadVideoById(videoAtual);
       }
       player.playVideo();

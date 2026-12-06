@@ -227,6 +227,7 @@
     const RELAY = 'https://ntfy.sh';
     const TOPICO = 'controle-remoto-nyrwchx5xyfoyd93q9';
     const statusEl = document.getElementById('status');
+    const abriuEm = Date.now();
 
     function mostrarStatus(texto, tipo) {
       statusEl.textContent = texto;
@@ -239,7 +240,7 @@
         const envelope = JSON.parse(event.data);
         if (envelope.event !== 'message') return;
         const resp = JSON.parse(envelope.message);
-        if (resp && resp.texto) mostrarStatus('Computador confirmou: ' + resp.texto, 'ok');
+        if (resp && resp.texto && (!resp.ts || resp.ts >= abriuEm - 3000)) mostrarStatus('Computador confirmou: ' + resp.texto, 'ok');
       } catch (e) {}
     };
 
@@ -248,7 +249,7 @@
       try {
         const r = await fetch(RELAY + '/' + TOPICO, {
           method: 'POST',
-          body: JSON.stringify(Object.assign({ ts: Date.now() }, comando))
+          body: JSON.stringify(Object.assign({ ts: Date.now(), id: Date.now() + '-' + Math.random().toString(36).slice(2) }, comando))
         });
         if (!r.ok) throw new Error('relay ' + r.status);
         mostrarStatus('Enviado: ' + descricao + '. Aguardando o computador…');
